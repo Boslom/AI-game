@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Appraisal Analysis Challenge</title>
+    <!-- CDNs for React and Tailwind -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #1e293b; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useCallback, useRef } = React;
+
+        // Custom SVG Icons to avoid external loading errors
+        const Icon = ({ name, className = "w-6 h-6" }) => {
+            const icons = {
+                heart: <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />,
+                user: <React.Fragment><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></React.Fragment>,
+                star: <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />,
+                book: <React.Fragment><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></React.Fragment>,
+                arrow: <path d="M5 12h14M12 5l7 7-7 7" />,
+                check: <React.Fragment><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></React.Fragment>,
+                alert: <React.Fragment><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></React.Fragment>,
+                sparkle: <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+            };
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                    {icons[name]}
+                </svg>
+            );
+        };
+
+        const CATEGORIES = {
+            'Affect': { icon: 'heart', color: 'text-rose-500', desc: 'Emotional Response' },
+            'Judgment': { icon: 'user', color: 'text-blue-500', desc: 'Character Evaluation' },
+            'Appreciation': { icon: 'star', color: 'text-emerald-500', desc: 'Value & Aesthetic' }
+        };
+
+        const quizData = [
+            { s: "\"I felt so proud of Neville.\"", c: 'Affect', ex: "The word 'proud' is a direct emotional reaction.", h: { 'Judgment': "Not about character. Focus on the feeling.", 'Appreciation': "Not about movie quality. Focus on emotion." } },
+            { s: "\"Neville is an incredibly brave leader.\"", c: 'Judgment', ex: "'Brave' evaluates Neville's moral character.", h: { 'Affect': "'Brave' isn't a feeling; it's a trait.", 'Appreciation': "Not evaluating a scene, but a person." } },
+            { s: "\"The battle scene was visually stunning.\"", c: 'Appreciation', ex: "'Stunning' evaluates the quality of the scene.", h: { 'Affect': "It's about the movie, not the writer's mood.", 'Judgment': "A scene is a thing, not a person." } },
+            { s: "\"I was terrified when Voldemort appeared.\"", c: 'Affect', ex: "'Terrified' is an internal emotional state.", h: { 'Judgment': "Focus on the writer's fear, not the villain.", 'Appreciation': "This isn't a technical critique." } },
+            { s: "\"Harry showed great integrity.\"", c: 'Judgment', ex: "'Integrity' judges Harry's moral behavior.", h: { 'Affect': "Integrity is a trait, not a feeling.", 'Appreciation': "This is about a person, not an object." } },
+            { s: "\"The plot twist was very clever.\"", c: 'Appreciation', ex: "'Clever' evaluates the build of the story.", h: { 'Affect': "It's about the script, not a mood.", 'Judgment': "A plot is a thing, not a person." } },
+            { s: "\"Ron is a loyal friend.\"", c: 'Judgment', ex: "'Loyal' evaluates Ron's behavior.", h: { 'Affect': "Loyal is a character trait.", 'Appreciation': "This is about Ron, not a movie prop." } },
+            { s: "\"The special effects were a bit weak.\"", c: 'Appreciation', ex: "'Weak' is a critique of a thing (the effects).", h: { 'Affect': "This is technical feedback.", 'Judgment': "Effects don't have morals; they are things." } },
+            { s: "\"I love how the story ended.\"", c: 'Affect', ex: "'Love' is a positive emotional reaction.", h: { 'Judgment': "Not about ethics.", 'Appreciation': "Focuses on the feeling, not the structure." } },
+            { s: "\"Hermione is a brilliant student.\"", c: 'Judgment', ex: "'Brilliant' judges her mental capacity.", h: { 'Affect': "This is a trait, not a mood.", 'Appreciation': "This is about a person, not a thing." } }
+        ];
+
+        const App = () => {
+            const [step, setStep] = useState('START');
+            const [idx, setIdx] = useState(0);
+            const [detached, setDetached] = useState([]);
+            const [selected, setSelected] = useState(null);
+            const [hint, setHint] = useState(null);
+            const audioCtx = useRef(null);
+
+            const playSound = (type) => {
+                if (!audioCtx.current) audioCtx.current = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.current.createOscillator();
+                const g = audioCtx.current.createGain();
+                osc.connect(g); g.connect(audioCtx.current.destination);
+                const t = audioCtx.current.currentTime;
+                if (type === 'OK') {
+                    osc.frequency.setValueAtTime(523, t); osc.frequency.exponentialRampToValueAtTime(880, t + 0.1);
+                    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.05); g.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+                    osc.start(); osc.stop(t + 0.5);
+                } else {
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(110, t);
+                    g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.3);
+                    osc.start(); osc.stop(t + 0.3);
+                }
+            };
+
+            const handleAnswer = (cat) => {
+                setSelected(cat);
+                if (cat === quizData[idx].c) {
+                    playSound('OK');
+                } else {
+                    playSound('FAIL');
+                    setHint(quizData[idx].h[cat]);
+                    setTimeout(() => { setDetached([...detached, cat]); setSelected(null); }, 3000);
+                }
+            };
+
+            const next = () => {
+                if (idx + 1 < quizData.length) {
+                    setIdx(idx + 1); setDetached([]); setSelected(null); setHint(null);
+                } else setStep('END');
+            };
+
+            if (step === 'START') return (
+                <div className="min-h-screen flex items-center justify-center p-6">
+                    <div className="bg-white rounded-xl shadow-2xl p-10 max-w-xl w-full relative">
+                        <div className="absolute -top-6 -left-6 bg-teal-500 p-4 rounded-xl shadow-lg">
+                            <Icon name="book" className="text-white w-8 h-8" />
+                        </div>
+                        <h1 className="text-4xl font-black text-slate-800 mb-6 mt-4">About the Quiz</h1>
+                        <p className="text-gray-600 text-lg mb-8 leading-relaxed">
+                            Identify the Appraisal category (Affect, Judgment, or Appreciation) for 10 Harry Potter sentences. 
+                            If you get it wrong, the button will <strong>detach</strong> and disappear. Use the hints to find the right answer!
+                        </p>
+                        <button onClick={() => setStep('PLAY')} className="w-full bg-slate-800 text-white font-bold py-4 rounded-xl hover:bg-slate-700 transition flex items-center justify-center gap-3 text-xl">
+                            Start Analysis <Icon name="arrow" />
+                        </button>
+                    </div>
+                </div>
+            );
+
+            if (step === 'END') return (
+                <div className="min-h-screen flex items-center justify-center p-6 text-center">
+                    <div className="bg-white rounded-3xl p-12 shadow-2xl max-w-md">
+                        <Icon name="sparkle" className="text-teal-500 w-20 h-20 mx-auto mb-6" />
+                        <h2 className="text-3xl font-black text-slate-800 mb-4">Challenge Complete</h2>
+                        <p className="text-gray-600 mb-10">You have successfully audited the evaluative language in the blog.</p>
+                        <button onClick={() => window.location.reload()} className="bg-teal-500 text-white font-bold py-4 px-10 rounded-full hover:bg-teal-600 transition shadow-lg">Play Again</button>
+                    </div>
+                </div>
+            );
+
+            const isCorrect = selected === quizData[idx].c;
+
+            return (
+                <div className="min-h-screen flex flex-col items-center py-12 px-6">
+                    <div className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl p-10 border-b-8 border-slate-300">
+                        <div className="text-center mb-10">
+                            <span className="text-teal-500 font-black tracking-widest uppercase text-sm">Analysis {idx + 1}/10</span>
+                            <h2 className="text-3xl font-black text-slate-800 mt-4 italic leading-tight">{quizData[idx].s}</h2>
+                        </div>
+
+                        <div className="min-h-[120px] mb-10 flex items-center justify-center">
+                            {isCorrect ? (
+                                <div className="bg-green-50 border-2 border-green-200 p-6 rounded-2xl flex items-center gap-4 w-full">
+                                    <Icon name="check" className="text-green-500 w-10 h-10" />
+                                    <div className="flex-grow"><p className="font-black text-green-800">Correct!</p><p className="text-green-600">{quizData[idx].ex}</p></div>
+                                    <button onClick={next} className="bg-green-600 text-white font-bold py-3 px-8 rounded-xl hover:bg-green-700 shadow-md flex items-center gap-2">Next <Icon name="arrow" className="w-4 h-4" /></button>
+                                </div>
+                            ) : hint && selected ? (
+                                <div className="bg-rose-50 border-2 border-rose-100 p-6 rounded-2xl flex items-center gap-4 w-full text-rose-700">
+                                    <Icon name="alert" className="w-8 h-8" />
+                                    <div><p className="font-bold">Mismatch Found</p><p>{hint}</p></div>
+                                </div>
+                            ) : <p className="text-slate-400 italic">Select the category that matches the word above...</p>}
+                        </div>
+
+                        <div className="flex flex-col md:flex-row gap-6">
+                            {Object.entries(CATEGORIES).map(([name, conf]) => !detached.includes(name) && (
+                                <button key={name} onClick={() => handleAnswer(name)} disabled={selected} className={`flex-1 p-8 rounded-2xl border-2 transition-all flex flex-col items-center ${selected === name ? 'border-teal-500 bg-teal-50' : 'border-slate-100 hover:border-teal-300 hover:shadow-xl bg-white'}`}>
+                                    <Icon name={conf.icon} className={`w-12 h-12 mb-4 ${conf.color}`} />
+                                    <span className="text-xl font-black text-slate-800">{name}</span>
+                                    <span className="text-xs text-slate-400 uppercase tracking-widest mt-2">{conf.desc}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
